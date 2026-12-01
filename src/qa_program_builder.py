@@ -58,15 +58,20 @@ def profile_features(machine):
     return features
 
 
-def applicability(test, scope, features, override):
-    """Each requirement group needs one present feature. All groups are required."""
+def requirement_groups(test, override):
     required_scope = override.get('scope', 'linac')
-    if scope != required_scope:
-        label = {'ct': 'КТ', 'linac': 'ускорителя'}[required_scope]
-        return 'not_applicable', f'Тест относится к профилю {label}', []
     required = override.get('replace_features', test.get('required_features') or ['linac'])
     groups = [[name] for name in dict.fromkeys(required + override.get('all_of', []))]
     groups.extend(override.get('any_of', []))
+    return required_scope, groups
+
+
+def applicability(test, scope, features, override):
+    """Each requirement group needs one present feature. All groups are required."""
+    required_scope, groups = requirement_groups(test, override)
+    if scope != required_scope:
+        label = {'ct': 'КТ', 'linac': 'ускорителя'}[required_scope]
+        return 'not_applicable', f'Тест относится к профилю {label}', []
     checks = []
     for names in groups:
         states = {name: features.get(name, 'unknown') for name in names}

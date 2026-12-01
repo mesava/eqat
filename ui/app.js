@@ -26,6 +26,7 @@ const storageKey = 'eqat-profiles-v1';
 let profiles = new Map();
 let originals = new Map();
 let labels = {};
+let pagesData;
 let currentId;
 let latest;
 let requestNumber = 0;
@@ -170,12 +171,8 @@ async function calculate(profile, save) {
   $('profile-note').textContent = 'Подбор тестов…';
   error('');
   try {
-    const response = await fetch('/api/program', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profile),
-    });
-    const result = await response.json();
+    const result = await resultForProfile(profile);
     if (ticket !== requestNumber) return;
-    if (!response.ok) throw new Error(result.error);
     latest = result;
     profiles.set(profile.id, profile);
     $('profiles').selectedOptions[0].textContent = profile.display_name;
@@ -199,6 +196,16 @@ async function calculate(profile, save) {
       $('tests').setAttribute('aria-busy', 'false');
     }
   }
+}
+
+async function resultForProfile(profile) {
+  if (pagesData) return globalThis.eqatPages.resultForProfile(pagesData, profile);
+  const response = await fetch('./api/program', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profile),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
 }
 
 function itemRow(item) {
@@ -287,9 +294,11 @@ $('download').addEventListener('click', () => {
 });
 
 async function initialize() {
-  const response = await fetch('/api/setup');
+  const isPages = Boolean(globalThis.eqatPages);
+  const response = await fetch(isPages ? './workspace-data.json' : './api/setup');
   if (!response.ok) throw new Error('Профили недоступны. Перезапустите рабочее место EQAT.');
   const setup = await response.json();
+  if (isPages) pagesData = setup;
   labels = setup.labels;
   originals = new Map(setup.profiles.map((profile) => [profile.id, profile]));
   profiles = new Map(originals);
